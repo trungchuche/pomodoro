@@ -1,0 +1,1049 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pomodoro Timer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/_sdk/element_sdk.js"></script>
+    <script src="/_sdk/data_sdk.js"></script>
+    <style>
+        body {
+            box-sizing: border-box;
+        }
+        .timer-circle {
+            transition: stroke-dashoffset 1s linear;
+        }
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .notification {
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+        }
+    </style>
+    <style>@view-transition { navigation: auto; }</style>
+</head>
+<body class="h-full">
+<div class="min-h-full flex flex-col"><!-- Header -->
+    <header class="shadow-sm border-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center py-4">
+                <h1 id="app-title" class="text-2xl font-bold">🍅 Pomodoro Timer</h1>
+                <div class="flex items-center space-x-4"><button id="stats-btn" class="px-4 py-2 rounded-md hover:opacity-80 transition-opacity"> 📊 Thống kê </button> <button id="settings-btn" class="px-4 py-2 rounded-md hover:opacity-80 transition-opacity"> ⚙️ Cài đặt </button>
+                </div>
+            </div>
+        </div>
+    </header><!-- Main Content -->
+    <main class="flex-1 flex items-center justify-center p-4"><!-- Timer Screen -->
+        <div id="timer-screen" class="w-full max-w-2xl text-center"><!-- Session Info -->
+            <div class="mb-8">
+                <h2 id="session-type" class="text-3xl font-bold mb-2">Làm việc</h2>
+                <p id="session-count" class="text-lg opacity-75">Phiên #1</p>
+            </div><!-- Timer Circle -->
+            <div class="relative mb-8">
+                <svg class="w-80 h-80 mx-auto transform -rotate-90" viewbox="0 0 200 200"><circle cx="100" cy="100" r="90" stroke="currentColor" stroke-width="4" fill="none" class="opacity-20" /> <circle id="timer-progress" cx="100" cy="100" r="90" stroke="currentColor" stroke-width="4" fill="none" class="timer-circle" stroke-linecap="round" stroke-dasharray="565.48" stroke-dashoffset="565.48" />
+                </svg>
+                <div class="absolute inset-0 flex items-center justify-center">
+                    <div class="text-center">
+                        <div id="time-display" class="text-6xl font-mono font-bold mb-2">
+                            25:00
+                        </div>
+                        <div id="task-display" class="text-lg opacity-75 max-w-xs truncate"></div>
+                    </div>
+                </div>
+            </div><!-- Controls -->
+            <div class="flex justify-center items-center space-x-4 mb-8"><button id="start-pause-btn" class="px-8 py-4 rounded-full text-xl font-semibold hover:opacity-90 transition-opacity pulse"> ▶️ Bắt đầu </button> <button id="reset-btn" class="px-6 py-3 rounded-md hover:opacity-80 transition-opacity"> 🔄 Đặt lại </button> <button id="skip-btn" class="px-6 py-3 rounded-md hover:opacity-80 transition-opacity"> ⏭️ Bỏ qua </button>
+            </div><!-- Task Input -->
+            <div class="max-w-md mx-auto"><input type="text" id="task-input" aria-label="Tên công việc" placeholder="Nhập tên công việc..." class="w-full px-4 py-3 rounded-lg border focus:outline-none focus:ring-2 text-center">
+            </div>
+        </div><!-- Settings Screen -->
+        <div id="settings-screen" class="hidden w-full max-w-md">
+            <div class="rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold">⚙️ Cài đặt</h2><button id="close-settings" class="text-2xl hover:opacity-70">✕</button>
+                </div>
+                <div class="space-y-6">
+                    <div><label class="block text-sm font-medium mb-2">Thời gian làm việc (phút)</label> <input type="number" id="work-duration" aria-label="Thời gian làm việc (phút)" min="1" max="60" value="25" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2">
+                    </div>
+                    <div><label class="block text-sm font-medium mb-2">Thời gian nghỉ ngắn (phút)</label> <input type="number" id="short-break-duration" aria-label="Thời gian nghỉ ngắn (phút)" min="1" max="30" value="5" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2">
+                    </div>
+                    <div><label class="block text-sm font-medium mb-2">Thời gian nghỉ dài (phút)</label> <input type="number" id="long-break-duration" aria-label="Thời gian nghỉ dài (phút)" min="1" max="60" value="15" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2">
+                    </div>
+                    <div><label class="block text-sm font-medium mb-2">Số phiên trước nghỉ dài</label> <input type="number" id="sessions-before-long-break" aria-label="Số phiên trước nghỉ dài" min="2" max="10" value="4" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2">
+                    </div>
+                    <div class="flex items-center"><input type="checkbox" id="auto-start-breaks" class="mr-2"> <label for="auto-start-breaks" class="text-sm">Tự động bắt đầu nghỉ</label>
+                    </div>
+                    <div class="flex items-center"><input type="checkbox" id="auto-start-pomodoros" class="mr-2"> <label for="auto-start-pomodoros" class="text-sm">Tự động bắt đầu pomodoro</label>
+                    </div><button id="save-settings" class="w-full py-3 rounded-md font-medium hover:opacity-90"> 💾 Lưu cài đặt </button>
+                </div>
+            </div>
+        </div><!-- Stats Screen -->
+        <div id="stats-screen" class="hidden w-full max-w-4xl">
+            <div class="rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold">📊 Thống kê</h2><button id="close-stats" class="text-2xl hover:opacity-70">✕</button>
+                </div><!-- Today's Stats -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                    <div class="text-center p-4 rounded-lg">
+                        <div class="text-3xl font-bold" id="today-pomodoros">
+                            0
+                        </div>
+                        <div class="text-sm opacity-75">
+                            Pomodoros hôm nay
+                        </div>
+                    </div>
+                    <div class="text-center p-4 rounded-lg">
+                        <div class="text-3xl font-bold" id="today-focus-time">
+                            0h 0m
+                        </div>
+                        <div class="text-sm opacity-75">
+                            Thời gian tập trung
+                        </div>
+                    </div>
+                    <div class="text-center p-4 rounded-lg">
+                        <div class="text-3xl font-bold" id="total-pomodoros">
+                            0
+                        </div>
+                        <div class="text-sm opacity-75">
+                            Tổng Pomodoros
+                        </div>
+                    </div>
+                    <div class="text-center p-4 rounded-lg">
+                        <div class="text-3xl font-bold" id="total-focus-time">
+                            0h 0m
+                        </div>
+                        <div class="text-sm opacity-75">
+                            Tổng thời gian
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Manual session form: allows adding a session and saving to localStorage (or SDK if available) -->
+                <div id="manual-session-form" class="mb-6">
+                    <h3 class="text-lg font-semibold mb-2">➕ Thêm phiên thủ công</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                        <input id="manual-task-name" aria-label="Tên công việc thủ công" placeholder="Tên công việc" class="w-full px-3 py-2 border rounded-md" />
+                        <input id="manual-duration" aria-label="Thời lượng (phút)" type="number" min="1" value="25" class="w-full px-3 py-2 border rounded-md" />
+                        <input id="manual-datetime" aria-label="Thời gian hoàn thành" type="datetime-local" class="w-full px-3 py-2 border rounded-md" />
+                    </div>
+                    <div class="mt-2">
+                        <button id="add-session-btn" class="w-full py-2 rounded-md font-medium bg-blue-600 text-white hover:opacity-90">💾 Thêm và lưu</button>
+                    </div>
+                </div>
+
+                <!-- Recent Sessions -->
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">Phiên gần đây</h3>
+                    <div id="recent-sessions" class="space-y-2 max-h-64 overflow-y-auto">
+                        <div class="text-center py-8 opacity-50">
+                            Chưa có phiên nào được hoàn thành
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main><!-- Notifications -->
+    <div id="notifications" class="fixed top-4 right-4 space-y-2 z-50"></div>
+    <!-- Fireworks canvas (hidden until triggered) -->
+    <canvas id="fireworks-canvas" style="position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:60;display:none;"></canvas>
+</div>
+<script>
+    // Default config
+    const defaultConfig = {
+        app_title: "🍅 Pomodoro Timer",
+        work_session_label: "Làm việc",
+        break_session_label: "Nghỉ ngắn",
+        long_break_label: "Nghỉ dài",
+        background_color: "#f8fafc",
+        surface_color: "#ffffff",
+        text_color: "#1f2937",
+        primary_action_color: "#ef4444",
+        secondary_action_color: "#6b7280"
+    };
+
+    // App state
+    let sessions = [];
+    let isRunning = false;
+    let currentSession = 'work';
+    let timeLeft = 25 * 60; // 25 minutes in seconds
+    let totalTime = 25 * 60;
+    let timer = null;
+    let sessionCount = 1;
+    let completedPomodoros = 0;
+    let isLoading = false;
+
+    // Settings
+    let settings = {
+        workDuration: 25,
+        shortBreakDuration: 5,
+        longBreakDuration: 15,
+        sessionsBeforeLongBreak: 4,
+        autoStartBreaks: false,
+        autoStartPomodoros: false
+    };
+
+    // Data handler
+    const dataHandler = {
+        onDataChanged(data) {
+            // Ensure incoming sessions from remote have a source field so filtering is predictable
+            try {
+                sessions = Array.isArray(data) ? data.map(s => ({ ...(s || {}), source: s && s.source ? s.source : 'remote' })) : [];
+            } catch (e) {
+                sessions = data;
+            }
+            updateStats();
+        }
+    };
+
+    // Initialize app
+    async function initializeApp() {
+        try {
+            // Initialize Data SDK
+            if (window.dataSdk) {
+                const initResult = await window.dataSdk.init(dataHandler);
+                if (!initResult.isOk) {
+                    console.error("Data SDK initialization failed");
+                    // If SDK init failed, fall back to local sessions
+                    loadLocalSessions();
+                }
+            } else {
+                // No SDK available: load local sessions
+                loadLocalSessions();
+            }
+
+            // Ensure manual datetime input cannot select past dates by setting its min to now
+            try {
+                setManualDatetimeMin();
+            } catch (e) {
+                console.warn('Could not set manual datetime min', e);
+            }
+
+            // Initialize Element SDK
+            if (window.elementSdk) {
+                await window.elementSdk.init({
+                    defaultConfig,
+                    onConfigChange: async (config) => {
+                        // Update app title
+                        const titleElement = document.getElementById('app-title');
+                        if (titleElement) {
+                            titleElement.textContent = config.app_title || defaultConfig.app_title;
+                        }
+
+                        // Update session labels
+                        updateSessionDisplay();
+
+                        // Apply colors
+                        const backgroundColor = config.background_color || defaultConfig.background_color;
+                        const surfaceColor = config.surface_color || defaultConfig.surface_color;
+                        const textColor = config.text_color || defaultConfig.text_color;
+                        const primaryColor = config.primary_action_color || defaultConfig.primary_action_color;
+                        const secondaryColor = config.secondary_action_color || defaultConfig.secondary_action_color;
+
+                        document.body.style.backgroundColor = backgroundColor;
+                        document.body.style.color = textColor;
+
+                        // Apply surface color
+                        const surfaces = document.querySelectorAll('#settings-screen > div, #stats-screen > div, .stat-card');
+                        surfaces.forEach(surface => {
+                            surface.style.backgroundColor = surfaceColor;
+                        });
+
+                        // Apply primary color
+                        const primaryElements = document.querySelectorAll('#start-pause-btn, #save-settings');
+                        primaryElements.forEach(el => {
+                            el.style.backgroundColor = primaryColor;
+                            el.style.color = '#ffffff';
+                        });
+
+                        // Apply secondary color
+                        const secondaryElements = document.querySelectorAll('#stats-btn, #settings-btn, #reset-btn, #skip-btn');
+                        secondaryElements.forEach(el => {
+                            el.style.backgroundColor = secondaryColor;
+                            el.style.color = '#ffffff';
+                        });
+
+                        // Apply text color
+                        const textElements = document.querySelectorAll('h1, h2, h3, p, span, label, div');
+                        textElements.forEach(el => {
+                            if (!el.style.color) {
+                                el.style.color = textColor;
+                            }
+                        });
+
+                        // Update timer circle color
+                        const timerProgress = document.getElementById('timer-progress');
+                        if (timerProgress) {
+                            timerProgress.style.stroke = primaryColor;
+                        }
+                    },
+                    mapToCapabilities: (config) => ({
+                        recolorables: [
+                            {
+                                get: () => config.background_color || defaultConfig.background_color,
+                                set: (value) => {
+                                    if (window.elementSdk) {
+                                        window.elementSdk.setConfig({ background_color: value });
+                                    }
+                                }
+                            },
+                            {
+                                get: () => config.surface_color || defaultConfig.surface_color,
+                                set: (value) => {
+                                    if (window.elementSdk) {
+                                        window.elementSdk.setConfig({ surface_color: value });
+                                    }
+                                }
+                            },
+                            {
+                                get: () => config.text_color || defaultConfig.text_color,
+                                set: (value) => {
+                                    if (window.elementSdk) {
+                                        window.elementSdk.setConfig({ text_color: value });
+                                    }
+                                }
+                            },
+                            {
+                                get: () => config.primary_action_color || defaultConfig.primary_action_color,
+                                set: (value) => {
+                                    if (window.elementSdk) {
+                                        window.elementSdk.setConfig({ primary_action_color: value });
+                                    }
+                                }
+                            },
+                            {
+                                get: () => config.secondary_action_color || defaultConfig.secondary_action_color,
+                                set: (value) => {
+                                    if (window.elementSdk) {
+                                        window.elementSdk.setConfig({ secondary_action_color: value });
+                                    }
+                                }
+                            }
+                        ],
+                        borderables: [],
+                        fontEditable: undefined,
+                        fontSizeable: undefined
+                    }),
+                    mapToEditPanelValues: (config) => new Map([
+                        ["app_title", config.app_title || defaultConfig.app_title],
+                        ["work_session_label", config.work_session_label || defaultConfig.work_session_label],
+                        ["break_session_label", config.break_session_label || defaultConfig.break_session_label],
+                        ["long_break_label", config.long_break_label || defaultConfig.long_break_label]
+                    ])
+                });
+            }
+
+            setupEventListeners();
+            loadSettings();
+            updateDisplay();
+            updateSessionDisplay();
+        } catch (error) {
+            console.error("App initialization error:", error);
+            // App can still work without SDKs
+            setupEventListeners();
+            loadSettings();
+            updateDisplay();
+            updateSessionDisplay();
+        }
+    }
+
+    function setupEventListeners() {
+        // Timer controls
+        document.getElementById('start-pause-btn').addEventListener('click', toggleTimer);
+        document.getElementById('reset-btn').addEventListener('click', resetTimer);
+        document.getElementById('skip-btn').addEventListener('click', skipSession);
+
+        // Navigation
+        document.getElementById('settings-btn').addEventListener('click', showSettings);
+        document.getElementById('stats-btn').addEventListener('click', showStats);
+        document.getElementById('close-settings').addEventListener('click', showTimer);
+        document.getElementById('close-stats').addEventListener('click', showTimer);
+
+        // Settings
+        document.getElementById('save-settings').addEventListener('click', saveSettings);
+
+        // Task input
+        document.getElementById('task-input').addEventListener('input', updateTaskDisplay);
+
+        // Manual session button (if present)
+        const manualBtn = document.getElementById('add-session-btn');
+        if (manualBtn) {
+            manualBtn.addEventListener('click', addManualSession);
+        }
+
+        // Update manual datetime min on focus in case time progressed
+        const manualDatetime = document.getElementById('manual-datetime');
+        if (manualDatetime) {
+            manualDatetime.addEventListener('focus', setManualDatetimeMin);
+        }
+
+        // Delegated handler for "Start" buttons inside recent sessions
+        const recentContainer = document.getElementById('recent-sessions');
+        if (recentContainer) {
+            recentContainer.addEventListener('click', (e) => {
+                const btn = e.target.closest('.start-session-btn');
+                if (btn && btn.dataset && btn.dataset.id) {
+                    startManualSessionById(btn.dataset.id);
+                    return;
+                }
+                const delBtn = e.target.closest('.delete-session-btn');
+                if (delBtn && delBtn.dataset && delBtn.dataset.id) {
+                    // confirm before delete
+                    const confirmed = confirm('Bạn có chắc muốn xóa phiên này?');
+                    if (!confirmed) return;
+                    deleteSessionById(delBtn.dataset.id);
+                }
+            });
+        }
+    }
+
+    // Start a manual session by id: navigate to main timer, set task name and duration, and start the timer
+    function startManualSessionById(sessionId) {
+        try {
+            const session = sessions.find(s => s.id === sessionId);
+            if (!session) {
+                showNotification('Phiên không tìm thấy', 'error');
+                return;
+            }
+
+            // Stop any running timer
+            if (isRunning) {
+                clearInterval(timer);
+                isRunning = false;
+            }
+
+            // Set up the timer for this manual session
+            currentSession = 'work';
+            const minutes = Number(session.duration) || settings.workDuration;
+            timeLeft = minutes * 60;
+            totalTime = minutes * 60;
+
+            // Set task name and update UI
+            document.getElementById('task-input').value = session.taskName || '';
+            updateTaskDisplay();
+
+            // Show the main timer screen and start
+            showTimer();
+            startTimer();
+
+            showNotification(`▶️ Bắt đầu phiên: ${session.taskName}`, 'success');
+        } catch (err) {
+            console.error('startManualSessionById error', err);
+            showNotification('Lỗi khi bắt đầu phiên', 'error');
+        }
+    }
+
+    function toggleTimer() {
+        if (isRunning) {
+            pauseTimer();
+        } else {
+            startTimer();
+        }
+    }
+
+    function startTimer() {
+        isRunning = true;
+        document.getElementById('start-pause-btn').textContent = '⏸️ Tạm dừng';
+        document.getElementById('start-pause-btn').classList.remove('pulse');
+
+        timer = setInterval(() => {
+            timeLeft--;
+            updateDisplay();
+
+            if (timeLeft <= 0) {
+                completeSession();
+            }
+        }, 1000);
+    }
+
+    function pauseTimer() {
+        isRunning = false;
+        document.getElementById('start-pause-btn').textContent = '▶️ Tiếp tục';
+        document.getElementById('start-pause-btn').classList.add('pulse');
+        clearInterval(timer);
+    }
+
+    function resetTimer() {
+        pauseTimer();
+        timeLeft = totalTime;
+        updateDisplay();
+        document.getElementById('start-pause-btn').textContent = '▶️ Bắt đầu';
+    }
+
+    function skipSession() {
+        if (isRunning) {
+            completeSession();
+        } else {
+            nextSession();
+        }
+    }
+
+    async function completeSession() {
+        clearInterval(timer);
+        isRunning = false;
+
+        // Save session data
+        if (currentSession === 'work') {
+            const taskName = document.getElementById('task-input').value.trim() || 'Không có tên';
+
+            if (window.dataSdk && sessions.length < 999) {
+                try {
+                    isLoading = true;
+                    const sessionData = {
+                        id: Date.now().toString(),
+                        type: 'work',
+                        source: 'timer',
+                        duration: settings.workDuration,
+                        completedAt: new Date().toISOString(),
+                        taskName: taskName
+                    };
+
+                    const result = await window.dataSdk.create(sessionData);
+                    if (result.isOk) {
+                        completedPomodoros++;
+                        showNotification(`🎉 Hoàn thành Pomodoro: ${taskName}`, "success");
+                    } else {
+                        showNotification("Lỗi lưu dữ liệu phiên", "error");
+                    }
+                } catch (error) {
+                    console.error("Error saving session:", error);
+                    completedPomodoros++;
+                    showNotification(`🎉 Hoàn thành Pomodoro: ${taskName}`, "success");
+                } finally {
+                    isLoading = false;
+                }
+            } else if (window.dataSdk && sessions.length >= 999) {
+                showNotification("Đã đạt giới hạn 999 phiên. Không thể lưu thêm.", "error");
+                completedPomodoros++;
+            } else {
+                // No data SDK, save locally and register the session
+                const sessionData = {
+                    id: Date.now().toString(),
+                    type: 'work',
+                    source: 'timer',
+                    duration: settings.workDuration,
+                    completedAt: new Date().toISOString(),
+                    taskName: taskName
+                };
+                sessions.push(sessionData);
+                saveLocalSessions();
+                completedPomodoros++;
+                showNotification(`🎉 Hoàn thành Pomodoro: ${taskName}`, "success");
+                updateStats();
+            }
+        }
+
+        // Show completion notification
+        if (currentSession === 'work') {
+            showNotification("🍅 Pomodoro hoàn thành! Hãy nghỉ ngơi.", "success");
+        } else {
+            showNotification("✨ Nghỉ ngơi xong! Sẵn sàng làm việc tiếp.", "success");
+        }
+
+        // Fireworks for every session completion (work or break)
+        try { window.triggerFireworks && window.triggerFireworks(3500); } catch (e) { console.error('Fireworks error', e); }
+
+        nextSession();
+    }
+
+    function nextSession() {
+        if (currentSession === 'work') {
+            // Determine break type
+            if (completedPomodoros % settings.sessionsBeforeLongBreak === 0 && completedPomodoros > 0) {
+                currentSession = 'longBreak';
+                timeLeft = settings.longBreakDuration * 60;
+                totalTime = settings.longBreakDuration * 60;
+            } else {
+                currentSession = 'shortBreak';
+                timeLeft = settings.shortBreakDuration * 60;
+                totalTime = settings.shortBreakDuration * 60;
+            }
+
+            if (settings.autoStartBreaks) {
+                setTimeout(startTimer, 1000);
+            }
+        } else {
+            // Back to work
+            currentSession = 'work';
+            timeLeft = settings.workDuration * 60;
+            totalTime = settings.workDuration * 60;
+            sessionCount++;
+
+            if (settings.autoStartPomodoros) {
+                setTimeout(startTimer, 1000);
+            }
+        }
+
+        updateDisplay();
+        updateSessionDisplay();
+    }
+
+    function updateDisplay() {
+        // Update time display
+        const minutes = Math.floor(timeLeft / 60);
+        const seconds = timeLeft % 60;
+        document.getElementById('time-display').textContent =
+            `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+        // Update progress circle
+        const progress = ((totalTime - timeLeft) / totalTime) * 565.48;
+        document.getElementById('timer-progress').style.strokeDashoffset = 565.48 - progress;
+
+        // Update start button if not running
+        if (!isRunning) {
+            document.getElementById('start-pause-btn').textContent = '▶️ Bắt đầu';
+            document.getElementById('start-pause-btn').classList.add('pulse');
+        }
+    }
+
+    function updateSessionDisplay() {
+        const config = window.elementSdk ? window.elementSdk.config : defaultConfig;
+
+        let sessionLabel;
+        switch (currentSession) {
+            case 'work':
+                sessionLabel = config.work_session_label || defaultConfig.work_session_label;
+                break;
+            case 'shortBreak':
+                sessionLabel = config.break_session_label || defaultConfig.break_session_label;
+                break;
+            case 'longBreak':
+                sessionLabel = config.long_break_label || defaultConfig.long_break_label;
+                break;
+        }
+
+        document.getElementById('session-type').textContent = sessionLabel;
+        document.getElementById('session-count').textContent = `Phiên #${sessionCount}`;
+    }
+
+    function updateTaskDisplay() {
+        const taskName = document.getElementById('task-input').value.trim();
+        document.getElementById('task-display').textContent = taskName || 'Nhập tên công việc...';
+    }
+
+    function showSettings() {
+        document.getElementById('timer-screen').classList.add('hidden');
+        document.getElementById('stats-screen').classList.add('hidden');
+        document.getElementById('settings-screen').classList.remove('hidden');
+
+        // Load current settings
+        document.getElementById('work-duration').value = settings.workDuration;
+        document.getElementById('short-break-duration').value = settings.shortBreakDuration;
+        document.getElementById('long-break-duration').value = settings.longBreakDuration;
+        document.getElementById('sessions-before-long-break').value = settings.sessionsBeforeLongBreak;
+        document.getElementById('auto-start-breaks').checked = settings.autoStartBreaks;
+        document.getElementById('auto-start-pomodoros').checked = settings.autoStartPomodoros;
+    }
+
+    function showStats() {
+        document.getElementById('timer-screen').classList.add('hidden');
+        document.getElementById('settings-screen').classList.add('hidden');
+        document.getElementById('stats-screen').classList.remove('hidden');
+        updateStats();
+    }
+
+    function showTimer() {
+        document.getElementById('settings-screen').classList.add('hidden');
+        document.getElementById('stats-screen').classList.add('hidden');
+        document.getElementById('timer-screen').classList.remove('hidden');
+    }
+
+    function saveSettings() {
+        settings.workDuration = parseInt(document.getElementById('work-duration').value);
+        settings.shortBreakDuration = parseInt(document.getElementById('short-break-duration').value);
+        settings.longBreakDuration = parseInt(document.getElementById('long-break-duration').value);
+        settings.sessionsBeforeLongBreak = parseInt(document.getElementById('sessions-before-long-break').value);
+        settings.autoStartBreaks = document.getElementById('auto-start-breaks').checked;
+        settings.autoStartPomodoros = document.getElementById('auto-start-pomodoros').checked;
+
+        // Update current session if not running
+        if (!isRunning) {
+            if (currentSession === 'work') {
+                timeLeft = settings.workDuration * 60;
+                totalTime = settings.workDuration * 60;
+            } else if (currentSession === 'shortBreak') {
+                timeLeft = settings.shortBreakDuration * 60;
+                totalTime = settings.shortBreakDuration * 60;
+            } else if (currentSession === 'longBreak') {
+                timeLeft = settings.longBreakDuration * 60;
+                totalTime = settings.longBreakDuration * 60;
+            }
+            updateDisplay();
+        }
+
+        localStorage.setItem('pomodoroSettings', JSON.stringify(settings));
+        showNotification("💾 Cài đặt đã được lưu", "success");
+        showTimer();
+    }
+
+    function loadSettings() {
+        const saved = localStorage.getItem('pomodoroSettings');
+        if (saved) {
+            settings = { ...settings, ...JSON.parse(saved) };
+        }
+    }
+
+    // Local storage helpers for sessions
+    function loadLocalSessions() {
+        try {
+            const saved = localStorage.getItem('pomodoroSessions');
+            if (saved) {
+                // Parse and provide a default source for older entries
+                const parsed = JSON.parse(saved);
+                if (Array.isArray(parsed)) {
+                    sessions = parsed.map(s => ({ ...(s || {}), source: s && s.source ? s.source : 'manual' }));
+                } else {
+                    sessions = parsed;
+                }
+                updateStats();
+            }
+        } catch (e) {
+            console.error('Failed to load local sessions', e);
+        }
+    }
+
+    function saveLocalSessions() {
+        try {
+            localStorage.setItem('pomodoroSessions', JSON.stringify(sessions || []));
+        } catch (e) {
+            console.error('Failed to save local sessions', e);
+        }
+    }
+
+    // async delete helper for recent sessions list
+    async function deleteSessionById(sessionId) {
+        try {
+            const idStr = String(sessionId);
+            const idx = sessions.findIndex(s => s.id === idStr);
+            if (idx === -1) {
+                showNotification('Phiên không tìm thấy', 'error');
+                return;
+            }
+
+            // Try to delete via SDK if available
+            if (window.dataSdk && typeof window.dataSdk.delete === 'function') {
+                try {
+                    const result = await window.dataSdk.delete(idStr);
+                    if (result && result.isOk) {
+                        // Remove locally in case SDK doesn't push updated list immediately
+                        sessions = sessions.filter(s => s.id !== idStr);
+                        saveLocalSessions();
+                        updateStats();
+                        showNotification('🗑️ Phiên đã được xóa', 'success');
+                        return;
+                    } else {
+                        // SDK returned an error-ish response — fallback to local remove
+                        sessions = sessions.filter(s => s.id !== idStr);
+                        saveLocalSessions();
+                        updateStats();
+                        showNotification('🗑️ Đã xóa cục bộ (SDK trả về lỗi)', 'success');
+                        return;
+                    }
+                } catch (sdkErr) {
+                    console.error('dataSdk.delete error', sdkErr);
+                    // fallback to local removal
+                    sessions = sessions.filter(s => s.id !== idStr);
+                    saveLocalSessions();
+                    updateStats();
+                    showNotification('🗑️ Đã xóa cục bộ (SDK lỗi)', 'success');
+                    return;
+                }
+            }
+
+            // No SDK available: remove locally
+            sessions = sessions.filter(s => s.id !== idStr);
+            saveLocalSessions();
+            updateStats();
+            showNotification('🗑️ Phiên đã được xóa', 'success');
+        } catch (err) {
+            console.error('deleteSessionById error', err);
+            showNotification('Lỗi khi xóa phiên', 'error');
+        }
+    }
+
+    // Add a manual session via the form in stats
+    async function addManualSession(event) {
+        event.preventDefault();
+        const name = (document.getElementById('manual-task-name').value || '').trim() || 'Không có tên';
+        const duration = parseInt(document.getElementById('manual-duration').value, 10) || 25;
+        const dtValue = document.getElementById('manual-datetime').value;
+
+        // If user provided a datetime, ensure it's not in the past (relative to now)
+        let completedAt;
+        if (dtValue) {
+            const chosen = parseLocalDateTime(dtValue);
+            if (!chosen || isNaN(chosen.getTime())) {
+                showNotification('Định dạng ngày/giờ không hợp lệ', 'error');
+                return;
+            }
+            const now = new Date();
+            // Allow small tolerance of 1 minute to handle minor time differences
+            if (chosen.getTime() < now.getTime() - 60000) {
+                showNotification('Không thể chọn ngày/giờ trong quá khứ', 'error');
+                return;
+            }
+            completedAt = chosen.toISOString();
+        } else {
+            completedAt = new Date().toISOString();
+        }
+
+        const sessionObj = {
+            id: Date.now().toString(),
+            type: 'work',
+            source: 'manual',
+            duration: duration,
+            completedAt: completedAt,
+            taskName: name
+        };
+
+        if (window.dataSdk) {
+            try {
+                const result = await window.dataSdk.create(sessionObj);
+                if (result && result.isOk) {
+                    showNotification('💾 Phiên đã được lưu qua SDK', 'success');
+                    // SDK should call dataHandler.onDataChanged if implemented
+                } else {
+                    // fallback to local save
+                    sessions.push(sessionObj);
+                    saveLocalSessions();
+                    updateStats();
+                    showNotification('Lưu cục bộ (SDK trả về lỗi)', 'success');
+                }
+            } catch (err) {
+                console.error('dataSdk.create error', err);
+                sessions.push(sessionObj);
+                saveLocalSessions();
+                updateStats();
+                showNotification('Lưu cục bộ (SDK lỗi)', 'success');
+            }
+        } else {
+            // No SDK: save locally
+            sessions.push(sessionObj);
+            saveLocalSessions();
+            updateStats();
+            showNotification('💾 Phiên đã được lưu cục bộ', 'success');
+        }
+
+        // clear form
+        document.getElementById('manual-task-name').value = '';
+        document.getElementById('manual-duration').value = '25';
+        document.getElementById('manual-datetime').value = '';
+    }
+
+    function updateStats() {
+        const today = new Date().toDateString();
+        const todaySessions = sessions.filter(s =>
+            s.type === 'work' && new Date(s.completedAt).toDateString() === today && s.source !== 'settings'
+        );
+
+        // Today's stats
+        document.getElementById('today-pomodoros').textContent = todaySessions.length;
+        const todayMinutes = todaySessions.reduce((sum, s) => sum + s.duration, 0);
+        document.getElementById('today-focus-time').textContent = formatTime(todayMinutes);
+
+        // Total stats
+        const workSessions = sessions.filter(s => s.type === 'work' && s.source !== 'settings');
+        document.getElementById('total-pomodoros').textContent = workSessions.length;
+        const totalMinutes = workSessions.reduce((sum, s) => sum + s.duration, 0);
+        document.getElementById('total-focus-time').textContent = formatTime(totalMinutes);
+
+        // Recent sessions
+        const recentContainer = document.getElementById('recent-sessions');
+        if (workSessions.length === 0) {
+            recentContainer.innerHTML = '<div class="text-center py-8 opacity-50">Chưa có phiên nào được hoàn thành</div>';
+        } else {
+            const recent = workSessions.slice(-10).reverse();
+            recentContainer.innerHTML = recent.map(session => {
+                const date = new Date(session.completedAt);
+                return `
+                        <div class="flex justify-between items-center p-3 rounded-lg border">
+                            <div>
+                                <div class="font-medium">${session.taskName}</div>
+                                <div class="text-sm opacity-75">${session.duration} phút</div>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <div class="text-sm opacity-75">
+                                    ${date.toLocaleDateString('vi-VN')} ${date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                                </div>
+                                <button data-id="${session.id}" class="start-session-btn px-3 py-1 rounded-md bg-green-500 text-white hover:opacity-90">▶️ Bắt đầu</button>
+                                <button data-id="${session.id}" class="delete-session-btn px-3 py-1 rounded-md bg-red-500 text-white hover:opacity-90">🗑️ Xóa</button>
+                            </div>
+                        </div>
+                    `;
+            }).join('');
+        }
+    }
+
+    function formatTime(minutes) {
+        const hours = Math.floor(minutes / 60);
+        const mins = minutes % 60;
+        return `${hours}h ${mins}m`;
+    }
+
+    function showNotification(message, type = "info") {
+        const notification = document.createElement('div');
+        notification.className = `notification p-4 rounded-lg shadow-lg text-white max-w-sm ${
+            type === 'success' ? 'bg-green-500' :
+                type === 'error' ? 'bg-red-500' : 'bg-blue-500'
+        }`;
+        notification.textContent = message;
+
+        document.getElementById('notifications').appendChild(notification);
+
+        setTimeout(() => {
+            notification.remove();
+        }, 4000);
+    }
+
+    // Fireworks animation
+    (function () {
+        const canvas = document.getElementById('fireworks-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let rafId = null;
+        let burstInterval = null;
+        let active = false;
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        function random(min, max) { return Math.random() * (max - min) + min; }
+
+        function createBurst(x, y) {
+            const hue = Math.floor(random(0, 360));
+            const count = Math.floor(random(20, 40));
+            for (let i = 0; i < count; i++) {
+                const angle = random(0, Math.PI * 2);
+                const speed = random(1.5, 6);
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: random(60, 120),
+                    age: 0,
+                    alpha: 1,
+                    hue: hue + random(-30, 30),
+                    size: random(1.5, 3.5)
+                });
+            }
+        }
+
+        function update() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.globalCompositeOperation = 'lighter';
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.vy += 0.03; // gravity
+                p.x += p.vx;
+                p.y += p.vy;
+                p.age++;
+                p.alpha = Math.max(0, 1 - p.age / p.life);
+                if (p.alpha <= 0.01) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.fillStyle = `hsla(${p.hue},90%,60%,${p.alpha})`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // small fading trails
+            ctx.globalCompositeOperation = 'source-over';
+            if (particles.length > 0) {
+                rafId = requestAnimationFrame(update);
+            } else {
+                // stop loop when no particles
+                cancelAnimationFrame(rafId);
+                rafId = null;
+                if (!active) {
+                    canvas.style.display = 'none';
+                }
+            }
+        }
+
+        // Public trigger
+        window.triggerFireworks = function (durationMs = 3500) {
+            if (!canvas) return;
+            resize();
+            window.addEventListener('resize', resize);
+            canvas.style.display = 'block';
+            active = true;
+
+            // create initial bursts across the top area
+            burstInterval = setInterval(() => {
+                const x = random(canvas.width * 0.1, canvas.width * 0.9);
+                const y = random(canvas.height * 0.15, canvas.height * 0.5);
+                createBurst(x, y);
+            }, 300);
+
+            // ensure animation loop running
+            if (!rafId) update();
+
+            // stop after durationMs
+            setTimeout(() => {
+                active = false;
+                if (burstInterval) {
+                    clearInterval(burstInterval);
+                    burstInterval = null;
+                }
+                // leave particles to fade out; canvas will hide when particles empty
+            }, durationMs);
+        };
+    })();
+
+    // Set the min attribute of the manual-datetime input to current local date-time (YYYY-MM-DDTHH:mm)
+    function setManualDatetimeMin() {
+        const input = document.getElementById('manual-datetime');
+        if (!input) return;
+        const now = new Date();
+        // Build a local datetime-local string without seconds: YYYY-MM-DDTHH:MM
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        input.min = `${year}-${month}-${day}T${hours}:${minutes}`;
+    }
+
+    // Parse a datetime-local input (YYYY-MM-DDTHH:mm) as local Date (avoid inconsistent Date parsing)
+    function parseLocalDateTime(datetimeLocalStr) {
+        if (!datetimeLocalStr) return null;
+        // Expect format like '2025-10-29T13:45' or '2025-10-29T13:45:00'
+        const parts = datetimeLocalStr.split('T');
+        if (parts.length !== 2) return new Date(datetimeLocalStr);
+        const dateParts = parts[0].split('-').map(Number);
+        const timeParts = parts[1].split(':').map(Number);
+        const year = dateParts[0];
+        const month = (dateParts[1] || 1) - 1; // 0-based
+        const day = dateParts[2] || 1;
+        const hour = timeParts[0] || 0;
+        const minute = timeParts[1] || 0;
+        return new Date(year, month, day, hour, minute, 0, 0);
+    }
+
+    // Initialize app when page loads
+    document.addEventListener('DOMContentLoaded', initializeApp);
+</script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'995f60b5653ed007',t:'MTc2MTcwNjM1Ni4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
+
